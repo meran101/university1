@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>موقع قسم التعدين</title>
+<style>
+:root{--bg:#f4f6f9;--c:#fff;--t:#1a2233;--m:#64708a;--p:#1d4ed8;--b:#dfe4ec;--d:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#10141c;--c:#1a2030;--t:#e8ecf4;--m:#97a3bb;--p:#6c97ff;--b:#2a3247;--d:#ff7b6b}}
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--bg);color:var(--t)}
+nav{background:var(--p);display:flex;flex-wrap:wrap;gap:2px;padding:6px 10px;position:sticky;top:0;z-index:5}
+nav a{color:#fff;text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px}
+nav a.on,nav a:hover{background:rgba(255,255,255,.22)}
+main{max-width:860px;margin:18px auto;padding:0 12px}
+.card{background:var(--c);border:1px solid var(--b);border-radius:10px;padding:14px;margin-bottom:12px}
+input,textarea,button,select{font:inherit;padding:8px 10px;border-radius:7px;border:1px solid var(--b);background:var(--c);color:var(--t)}
+input,textarea{width:100%;margin:4px 0}button{background:var(--p);color:#fff;border:0;cursor:pointer}
+button.s{background:var(--b);color:var(--t);padding:5px 9px;font-size:13px}button.x{background:var(--d)}
+.m{color:var(--m);font-size:13px}.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:5px 0}
+code{background:var(--bg);padding:2px 6px;border-radius:5px;direction:ltr;display:inline-block}
+img.pi{max-width:100%;border-radius:8px;margin-top:8px}h2{margin-top:0}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid var(--b);padding:6px;text-align:right}
+</style></head><body>
+<nav id="nav"></nav><main id="app"></main>
+<script>
+const SEED={
+ admin:{name:"المشرف",code:"A8Z3K7P2Q9"},
+ pages:[
+  {id:"p1",title:"رياضيات تطبيقية",code:"T7K2M9QX4B"},
+  {id:"p2",title:"الرسم الهندسي",code:"R5N8W3ZP6C"},
+  {id:"p3",title:"جيولوجية النفط",code:"H4J9D2VL7F"},
+  {id:"p4",title:"مادة الحقوق",code:"Y6B3G8XS5A"},
+  {id:"p5",title:"الإنجليزي",code:"E9Q4U7KN2D"},
+  {id:"p6",title:"الميكانيك الهندسي",code:"M2X5C8TR3J"}],
+ students:"K4M8Q2X7ZB P9R3T6W1CD L7N2V5Y8HF G3J6B9D4SA X8C1F5H7KM Q2W6E9R4TN U5I8O3P7LZ B1V4N7M2XC D6F9H3J8GK S4A7L2Z5QW E8R1T5Y9UP N3M6B2V7CX W9Q4E8R3DF H5J2K7L4ZA C7X1V6B9NM T2Y5U8I3OP F4G7H1J6SD Z8X3C5V9BQ M6N1B4V7KL R3E9W2Q5TY J7H4G8F1DS V5C2X9Z6AL U1I6O4P8WE K9L3J7H2GB Y4T8R5E1QN A6S2D9F3HM O7P4I1U5ZX B3N8M5C2VT G9H6J1K4LW Q5E3R7T2YC".split(" ").map(c=>({code:c,name:"",kicked:false,perms:[]})),
+ posts:[]};
+let S;try{S=JSON.parse(localStorage.getItem("site"))}catch(e){}
+if(!S)S=JSON.parse(JSON.stringify(SEED));
+const save=()=>{try{localStorage.setItem("site",JSON.stringify(S));return true}catch(e){alert("المساحة ممتلئة: الملف كبير جداً");return false}};
+let U=null;try{U=JSON.parse(sessionStorage.getItem("u"))}catch(e){}
+const setU=u=>{U=u;sessionStorage.setItem("u",JSON.stringify(u));go()};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rc=()=>{const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let r="";const v=crypto.getRandomValues(new Uint8Array(10));for(const x of v)r+=a[x%a.length];return r};
+const $=id=>document.getElementById(id);
+function go(){const h=location.hash.slice(1)||S.pages[0]?.id||"students";
+ $("nav").innerHTML=S.pages.map(p=>`<a href="#${p.id}" class="${h==p.id?"on":""}">${esc(p.title)}</a>`).join("")+
+ `<a href="#students" class="${h=="students"?"on":""}">تسجيل دخول الطلاب</a><a href="#control" class="${h=="control"?"on":""}">صفحة التحكم</a>`;
+ const A=$("app");
+ if(h=="students")return stuPage(A);
+ if(h=="control")return ctrlPage(A);
+ const p=S.pages.find(x=>x.id==h);if(!p){A.innerHTML="<div class=card>الصفحة غير موجودة</div>";return}
+ subjPage(A,p)}
+function canPost(p){if(!U)return false;if(U.role=="admin")return true;if(U.role=="teacher"&&U.page==p.id)return true;
+ if(U.role=="student"){const s=S.students.find(x=>x.code==U.code);return s&&!s.kicked&&s.perms.includes(p.id)}return false}
+function subjPage(A,p){
+ let h=`<div class=card><h2>${esc(p.title)}</h2>`;
+ if(!U)h+=`<div class=m>تسجيل دخول الأستاذ:</div><input id=tn placeholder="الاسم"><input id=tc placeholder="الكود" dir=ltr><button onclick="tLogin('${p.id}')">دخول</button>`;
+ else h+=`<div class=row><span class=m>مسجّل: ${esc(U.name)}</span><button class=s onclick="setU(null)">خروج</button></div>`;
+ h+="</div>";
+ if(canPost(p))h+=`<div class=card><textarea id=tx rows=3 placeholder="اكتب رسالة..."></textarea>
+ <div class=row><input type=file id=fl accept="image/*,.pdf"><button onclick="post('${p.id}')">نشر</button></div><div class=m>صورة أو PDF (حتى 2 ميغابايت)</div></div>`;
+ const ok=U&&(U.role!="none");
+ const ps=S.posts.filter(x=>x.page==p.id).sort((a,b)=>b.t-a.t);
+ if(!U||(U.role=="student"&&!S.students.find(x=>x.code==U.code&&!x.kicked)))h+=`<div class=card class=m>سجّل الدخول (طالب أو أستاذ) لعرض المحتوى.</div>`;
+ else h+=ps.map(x=>`<div class=card><div class=m>${esc(x.author)} — ${new Date(x.t).toLocaleString("ar")}</div>
+ <div style="white-space:pre-wrap">${esc(x.text||"")}</div>
+ ${x.img?`<img class=pi src="${x.img}">`:""}${x.pdf?`<div class=row><a href="${x.pdf}" download="${esc(x.fname)}">📄 ${esc(x.fname)}</a></div>`:""}
+ ${U.role=="admin"||(U.role=="teacher"&&U.page==p.id)?`<button class="s x" onclick="del('${x.id}')">حذف</button>`:""}</div>`).join("")||`<div class="card m">لا توجد منشورات بعد.</div>`;
+ A.innerHTML=h}
+function tLogin(id){const p=S.pages.find(x=>x.id==id),n=$("tn").value.trim(),c=$("tc").value.trim();
+ if(n&&c==p.code)setU({role:"teacher",name:n,page:id});else alert("الاسم أو الكود غير صحيح")}
+function post(id){const t=$("tx").value.trim(),f=$("fl").files[0];
+ const fin=(o)=>{S.posts.push({id:"m"+Date.now(),page:id,author:U.name,t:Date.now(),text:t,...o});if(save())go()};
+ if(!t&&!f)return;if(!f)return fin({});
+ if(f.size>2e6)return alert("الملف أكبر من 2 ميغابايت");
+ const r=new FileReader();r.onload=()=>fin(f.type.startsWith("image/")?{img:r.result}:{pdf:r.result,fname:f.name});r.readAsDataURL(f)}
+function del(id){if(confirm("حذف المنشور؟")){S.posts=S.posts.filter(x=>x.id!=id);save();go()}}
+function stuPage(A){
+ if(U&&U.role=="student"){A.innerHTML=`<div class=card><h2>أهلاً ${esc(U.name)}</h2><button onclick="setU(null)">تسجيل خروج</button></div>`;return}
+ A.innerHTML=`<div class=card><h2>تسجيل دخول الطلاب</h2><input id=sn placeholder="الاسم الرباعي"><input id=sc placeholder="الكود" dir=ltr><button onclick="sLogin()">دخول</button></div>`}
+function sLogin(){const n=$("sn").value.trim().replace(/\s+/g," "),c=$("sc").value.trim();
+ if(n.split(" ").length<4)return alert("اكتب الاسم الرباعي كاملاً");
+ const s=S.students.find(x=>x.code==c);if(!s)return alert("كود غير صحيح");
+ if(s.kicked)return alert("تم إيقاف هذا الحساب");
+ if(s.name&&s.name!=n)return alert("هذا الكود مستخدم من طالب آخر");
+ if(!s.name){s.name=n;save()}setU({role:"student",name:s.name,code:c})}
+function ctrlPage(A){
+ if(!U||U.role!="admin"){A.innerHTML=`<div class=card><h2>صفحة التحكم</h2><input id=an placeholder="الاسم"><input id=ac placeholder="الكود" dir=ltr><button onclick="aLogin()">دخول</button></div>`;return}
+ const opts=S.pages.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join("");
+ A.innerHTML=`<div class=card><div class=row><h2 style="margin:0">لوحة التحكم الكاملة</h2><button class=s onclick="setU(null)">خروج</button></div></div>
+ <div class=card><h3>الصفحات وأكواد الأساتذة</h3><table>${S.pages.map(p=>`<tr><td><input value="${esc(p.title)}" onchange="ren('${p.id}',this.value)"></td><td><code>${p.code}</code></td>
+ <td><button class=s onclick="newT('${p.id}')">تغيير الكود</button> <button class="s x" onclick="delP('${p.id}')">حذف</button></td></tr>`).join("")}</table>
+ <div class=row><input id=np placeholder="اسم صفحة جديدة" style="flex:1"><button onclick="addP()">إضافة صفحة</button></div></div>
+ <div class=card><h3>الطلاب (${S.students.length} كود)</h3><table><tr><th>الكود</th><th>الاسم</th><th>إجراءات</th></tr>${S.students.map((s,i)=>`<tr><td><code>${s.code}</code></td>
+ <td><input value="${esc(s.name)}" placeholder="غير مستخدم" onchange="S.students[${i}].name=this.value.trim();save()">${s.kicked?'<b style="color:var(--d)">مطرود</b>':""}
+ <div class=m>صلاحية النشر: ${s.perms.map(id=>esc(S.pages.find(p=>p.id==id)?.title||"")).join("، ")||"—"}</div></td>
+ <td><button class=s onclick="newS(${i})">كود جديد</button> <button class="s x" onclick="kick(${i})">${s.kicked?"إلغاء الطرد":"طرد"}</button>
+ <div class=row><select id=sel${i}>${opts}</select><button class=s onclick="perm(${i},1)">منح</button><button class=s onclick="perm(${i},0)">سحب</button></div></td></tr>`).join("")}</table>
+ <div class=row><button class=s onclick="addS()">+ كود طالب</button></div></div>
+ <div class=card><h3>الإدارة</h3><div class=row><span>كود المشرف: <code>${S.admin.code}</code></span><button class=s onclick="S.admin.code=rc();save();go()">تغيير</button></div>
+ <div class=row><button class="x" onclick="if(confirm('حذف كل المنشورات؟')){S.posts=[];save();go()}">حذف كل المنشورات</button>
+ <button class="x" onclick="if(confirm('إعادة الموقع للحالة الأصلية؟')){S=JSON.parse(JSON.stringify(SEED));save();go()}">إعادة ضبط كاملة</button></div></div>
+ <div class=card><h3>المنشورات (${S.posts.length})</h3>${S.posts.map(x=>`<div class=row><span class=m>${esc(S.pages.find(p=>p.id==x.page)?.title||"")} — ${esc(x.author)}: ${esc((x.text||x.fname||"صورة").slice(0,50))}</span><button class="s x" onclick="del('${x.id}')">حذف</button></div>`).join("")||"<span class=m>لا شيء</span>"}</div>`}
+function aLogin(){const n=$("an").value.trim(),c=$("ac").value.trim();if(n&&c==S.admin.code)setU({role:"admin",name:n});else alert("بيانات خاطئة")}
+function ren(id,v){S.pages.find(p=>p.id==id).title=v;save()}
+function newT(id){S.pages.find(p=>p.id==id).code=rc();save();go()}
+function delP(id){if(confirm("حذف الصفحة ومنشوراتها؟")){S.pages=S.pages.filter(p=>p.id!=id);S.posts=S.posts.filter(x=>x.page!=id);save();go()}}
+function addP(){const t=$("np").value.trim();if(!t)return;S.pages.push({id:"p"+Date.now(),title:t,code:rc()});save();go()}
+function newS(i){S.students[i].code=rc();S.students[i].name="";S.students[i].kicked=false;save();go()}
+function kick(i){S.students[i].kicked=!S.students[i].kicked;save();go()}
+function addS(){S.students.push({code:rc(),name:"",kicked:false,perms:[]});save();go()}
+function perm(i,on){const id=$("sel"+i).value,a=S.students[i].perms;S.students[i].perms=on?[...new Set([...a,id])]:a.filter(x=>x!=id);save();go()}
+addEventListener("hashchange",go);go();
+</script></body></html>
