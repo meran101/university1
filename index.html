@@ -32,50 +32,76 @@ const SEED={
   {id:"p6",title:"الميكانيك الهندسي",code:"M2X5C8TR3J"}],
  students:"K4M8Q2X7ZB P9R3T6W1CD L7N2V5Y8HF G3J6B9D4SA X8C1F5H7KM Q2W6E9R4TN U5I8O3P7LZ B1V4N7M2XC D6F9H3J8GK S4A7L2Z5QW E8R1T5Y9UP N3M6B2V7CX W9Q4E8R3DF H5J2K7L4ZA C7X1V6B9NM T2Y5U8I3OP F4G7H1J6SD Z8X3C5V9BQ M6N1B4V7KL R3E9W2Q5TY J7H4G8F1DS V5C2X9Z6AL U1I6O4P8WE K9L3J7H2GB Y4T8R5E1QN A6S2D9F3HM O7P4I1U5ZX B3N8M5C2VT G9H6J1K4LW Q5E3R7T2YC".split(" ").map(c=>({code:c,name:"",kicked:false,perms:[]})),
  posts:[]};
+
 let S;try{S=JSON.parse(localStorage.getItem("site"))}catch(e){}
 if(!S)S=JSON.parse(JSON.stringify(SEED));
+if(!S.ranks)S.ranks=[];S.students.forEach(x=>{delete x.perms;if(!("rank" in x))x.rank=""});
 const save=()=>{try{localStorage.setItem("site",JSON.stringify(S));return true}catch(e){alert("المساحة ممتلئة: الملف كبير جداً");return false}};
-let U=null;try{U=JSON.parse(sessionStorage.getItem("u"))}catch(e){}
-const setU=u=>{U=u;sessionStorage.setItem("u",JSON.stringify(u));go()};
+let U=null,EDIT=false;try{U=JSON.parse(localStorage.getItem("u"))}catch(e){}
+function valid(){if(!U)return;let ok=false;
+ if(U.role=="admin")ok=U.code==S.admin.code;
+ else if(U.role=="teacher"){const p=S.pages.find(x=>x.id==U.page);ok=p&&p.code==U.code}
+ else if(U.role=="student"){const s=S.students.find(x=>x.code==U.code);ok=s&&!s.kicked&&s.name==U.name}
+ if(!ok){U=null;localStorage.removeItem("u")}}
+valid();
+const setU=u=>{U=u;EDIT=false;if(u)localStorage.setItem("u",JSON.stringify(u));else localStorage.removeItem("u");go()};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const rc=()=>{const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let r="";const v=crypto.getRandomValues(new Uint8Array(10));for(const x of v)r+=a[x%a.length];return r};
+const rc=()=>{const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let r="";for(const x of crypto.getRandomValues(new Uint8Array(10)))r+=a[x%a.length];return r};
 const $=id=>document.getElementById(id);
-function go(){const h=location.hash.slice(1)||S.pages[0]?.id||"students";
+const isA=()=>U&&U.role=="admin";
+function can(p,k){if(!U)return false;if(U.role=="admin")return true;
+ if(U.role=="teacher")return U.page==p.id;
+ if(U.role=="student"){const s=S.students.find(x=>x.code==U.code);if(!s||s.kicked)return false;
+  const r=S.ranks.find(x=>x.id==s.rank);return !!r&&r.perms.includes(k)&&(!r.pages.length||r.pages.includes(p.id))}return false}
+function go(){valid();const h=location.hash.slice(1)||S.pages[0]?.id||"students";
  $("nav").innerHTML=S.pages.map(p=>`<a href="#${p.id}" class="${h==p.id?"on":""}">${esc(p.title)}</a>`).join("")+
- `<a href="#students" class="${h=="students"?"on":""}">تسجيل دخول الطلاب</a><a href="#control" class="${h=="control"?"on":""}">صفحة التحكم</a>`;
+ `<a href="#students" class="${h=="students"?"on":""}">تسجيل دخول الطلاب</a><a href="#control" class="${h=="control"?"on":""}">صفحة التحكم</a>`+
+ (U?`<a style="margin-right:auto;opacity:.85">👤 ${esc(U.name)}</a>`:"");
  const A=$("app");
  if(h=="students")return stuPage(A);
  if(h=="control")return ctrlPage(A);
  const p=S.pages.find(x=>x.id==h);if(!p){A.innerHTML="<div class=card>الصفحة غير موجودة</div>";return}
  subjPage(A,p)}
-function canPost(p){if(!U)return false;if(U.role=="admin")return true;if(U.role=="teacher"&&U.page==p.id)return true;
- if(U.role=="student"){const s=S.students.find(x=>x.code==U.code);return s&&!s.kicked&&s.perms.includes(p.id)}return false}
 function subjPage(A,p){
- let h=`<div class=card><h2>${esc(p.title)}</h2>`;
+ let h=`<div class=card>`;
+ if(isA()&&EDIT)h+=`<input value="${esc(p.title)}" onchange="ren('${p.id}',this.value)" style="font-size:20px;font-weight:bold">
+ <textarea rows=2 placeholder="وصف الصفحة" onchange="S.pages.find(x=>x.id=='${p.id}').desc=this.value;save()">${esc(p.desc||"")}</textarea>
+ <div class=row><span>كود الأستاذ: <code>${p.code}</code></span><button class=s onclick="newT('${p.id}')">تغيير الكود</button><button class="s x" onclick="delP('${p.id}')">حذف الصفحة</button></div>`;
+ else h+=`<h2>${esc(p.title)}</h2>${p.desc?`<div class=m>${esc(p.desc)}</div>`:""}`;
  if(!U)h+=`<div class=m>تسجيل دخول الأستاذ:</div><input id=tn placeholder="الاسم"><input id=tc placeholder="الكود" dir=ltr><button onclick="tLogin('${p.id}')">دخول</button>`;
- else h+=`<div class=row><span class=m>مسجّل: ${esc(U.name)}</span><button class=s onclick="setU(null)">خروج</button></div>`;
+ else h+=`<div class=row><span class=m>مسجّل: ${esc(U.name)}</span>${isA()?`<button class=s onclick="EDIT=!EDIT;go()">${EDIT?"إنهاء التحرير":"✏️ تحرير الصفحة"}</button>`:""}<button class=s onclick="setU(null)">خروج</button></div>`;
  h+="</div>";
- if(canPost(p))h+=`<div class=card><textarea id=tx rows=3 placeholder="اكتب رسالة..."></textarea>
- <div class=row><input type=file id=fl accept="image/*,.pdf"><button onclick="post('${p.id}')">نشر</button></div><div class=m>صورة أو PDF (حتى 2 ميغابايت)</div></div>`;
- const ok=U&&(U.role!="none");
- const ps=S.posts.filter(x=>x.page==p.id).sort((a,b)=>b.t-a.t);
- if(!U||(U.role=="student"&&!S.students.find(x=>x.code==U.code&&!x.kicked)))h+=`<div class=card class=m>سجّل الدخول (طالب أو أستاذ) لعرض المحتوى.</div>`;
- else h+=ps.map(x=>`<div class=card><div class=m>${esc(x.author)} — ${new Date(x.t).toLocaleString("ar")}</div>
+ const T=can(p,"text"),I=can(p,"img"),F=can(p,"file"),N=can(p,"notice");
+ if(T||I||F||N)h+=`<div class=card><textarea id=tx rows=3 placeholder="${T||N?"اكتب رسالة...":"أضف وصفاً (اختياري)"}"></textarea>
+ <div class=row>${I||F?`<input type=file id=fl accept="${[I?"image/*":"",F?".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt":""].filter(Boolean).join(",")}" style="flex:1">`:""}
+ ${N?`<label><input type=checkbox id=nt style="width:auto"> تبليغ مثبّت</label>`:""}<button onclick="post('${p.id}')">نشر</button></div></div>`;
+ const ps=S.posts.filter(x=>x.page==p.id).sort((a,b)=>(b.notice?1:0)-(a.notice?1:0)||b.t-a.t);
+ const stuOk=U&&(U.role!="student"||S.students.find(x=>x.code==U.code&&!x.kicked));
+ if(!stuOk)h+=`<div class="card m">سجّل الدخول (طالب أو أستاذ) لعرض المحتوى.</div>`;
+ else h+=ps.map(x=>`<div class=card style="${x.notice?"border-color:var(--p);border-width:2px":""}"><div class=m>${x.notice?"📌 تبليغ — ":""}${esc(x.author)} — ${new Date(x.t).toLocaleString("ar")}</div>
  <div style="white-space:pre-wrap">${esc(x.text||"")}</div>
  ${x.img?`<img class=pi src="${x.img}">`:""}${x.pdf?`<div class=row><a href="${x.pdf}" download="${esc(x.fname)}">📄 ${esc(x.fname)}</a></div>`:""}
- ${U.role=="admin"||(U.role=="teacher"&&U.page==p.id)?`<button class="s x" onclick="del('${x.id}')">حذف</button>`:""}</div>`).join("")||`<div class="card m">لا توجد منشورات بعد.</div>`;
+ ${isA()||(U.role=="teacher"&&U.page==p.id)?`<div class=row><button class=s onclick="editPost('${x.id}')">تعديل</button><button class="s x" onclick="del('${x.id}')">حذف</button></div>`:""}</div>`).join("")||`<div class="card m">لا توجد منشورات بعد.</div>`;
  A.innerHTML=h}
 function tLogin(id){const p=S.pages.find(x=>x.id==id),n=$("tn").value.trim(),c=$("tc").value.trim();
- if(n&&c==p.code)setU({role:"teacher",name:n,page:id});else alert("الاسم أو الكود غير صحيح")}
-function post(id){const t=$("tx").value.trim(),f=$("fl").files[0];
- const fin=(o)=>{S.posts.push({id:"m"+Date.now(),page:id,author:U.name,t:Date.now(),text:t,...o});if(save())go()};
+ if(n&&c==p.code)setU({role:"teacher",name:n,page:id,code:c});else alert("الاسم أو الكود غير صحيح")}
+function post(id){const p=S.pages.find(x=>x.id==id),t=$("tx").value.trim(),f=$("fl")?.files[0],n=$("nt")?.checked;
+ if(!can(p,"text")&&!can(p,"notice")&&t&&!f)return alert("لا تملك صلاحية كتابة الرسائل");
+ if(t&&!can(p,"text")&&!(n&&can(p,"notice")))return alert("لا تملك صلاحية كتابة الرسائل");
+ const fin=o=>{S.posts.push({id:"m"+Date.now(),page:id,author:U.name,t:Date.now(),text:t,notice:!!n,...o});if(save())go()};
  if(!t&&!f)return;if(!f)return fin({});
  if(f.size>2e6)return alert("الملف أكبر من 2 ميغابايت");
- const r=new FileReader();r.onload=()=>fin(f.type.startsWith("image/")?{img:r.result}:{pdf:r.result,fname:f.name});r.readAsDataURL(f)}
+ const img=f.type.startsWith("image/");if(img&&!can(p,"img")||!img&&!can(p,"file"))return alert("لا تملك صلاحية رفع هذا النوع");
+ const r=new FileReader();r.onload=()=>fin(img?{img:r.result}:{pdf:r.result,fname:f.name});r.readAsDataURL(f)}
 function del(id){if(confirm("حذف المنشور؟")){S.posts=S.posts.filter(x=>x.id!=id);save();go()}}
+function editPost(id){const x=S.posts.find(p=>p.id==id),v=prompt("تعديل النص:",x.text||"");if(v!==null){x.text=v;save();go()}}
 function stuPage(A){
- if(U&&U.role=="student"){A.innerHTML=`<div class=card><h2>أهلاً ${esc(U.name)}</h2><button onclick="setU(null)">تسجيل خروج</button></div>`;return}
- A.innerHTML=`<div class=card><h2>تسجيل دخول الطلاب</h2><input id=sn placeholder="الاسم الرباعي"><input id=sc placeholder="الكود" dir=ltr><button onclick="sLogin()">دخول</button></div>`}
+ const mem=S.students.filter(s=>s.name&&!s.kicked);
+ let h="";
+ if(U&&U.role=="student")h+=`<div class=card><h2>أهلاً ${esc(U.name)}</h2><button onclick="setU(null)">تسجيل خروج</button></div>`;
+ else h+=`<div class=card><h2>تسجيل دخول الطلاب</h2><input id=sn placeholder="الاسم الرباعي"><input id=sc placeholder="الكود" dir=ltr><button onclick="sLogin()">دخول</button></div>`;
+ h+=`<div class=card><h3>الأعضاء (${mem.length})</h3>${mem.map(s=>{const r=S.ranks.find(x=>x.id==s.rank);return `<div class=row>👤 ${esc(s.name)} ${r?`<span class=m style="border:1px solid var(--b);border-radius:12px;padding:1px 8px">${esc(r.name)}</span>`:""}</div>`}).join("")||'<span class=m>لا يوجد أعضاء بعد</span>'}</div>`;
+ A.innerHTML=h}
 function sLogin(){const n=$("sn").value.trim().replace(/\s+/g," "),c=$("sc").value.trim();
  if(n.split(" ").length<4)return alert("اكتب الاسم الرباعي كاملاً");
  const s=S.students.find(x=>x.code==c);if(!s)return alert("كود غير صحيح");
@@ -83,30 +109,37 @@ function sLogin(){const n=$("sn").value.trim().replace(/\s+/g," "),c=$("sc").val
  if(s.name&&s.name!=n)return alert("هذا الكود مستخدم من طالب آخر");
  if(!s.name){s.name=n;save()}setU({role:"student",name:s.name,code:c})}
 function ctrlPage(A){
- if(!U||U.role!="admin"){A.innerHTML=`<div class=card><h2>صفحة التحكم</h2><input id=an placeholder="الاسم"><input id=ac placeholder="الكود" dir=ltr><button onclick="aLogin()">دخول</button></div>`;return}
- const opts=S.pages.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join("");
- A.innerHTML=`<div class=card><div class=row><h2 style="margin:0">لوحة التحكم الكاملة</h2><button class=s onclick="setU(null)">خروج</button></div></div>
- <div class=card><h3>الصفحات وأكواد الأساتذة</h3><table>${S.pages.map(p=>`<tr><td><input value="${esc(p.title)}" onchange="ren('${p.id}',this.value)"></td><td><code>${p.code}</code></td>
- <td><button class=s onclick="newT('${p.id}')">تغيير الكود</button> <button class="s x" onclick="delP('${p.id}')">حذف</button></td></tr>`).join("")}</table>
- <div class=row><input id=np placeholder="اسم صفحة جديدة" style="flex:1"><button onclick="addP()">إضافة صفحة</button></div></div>
+ if(!isA()){A.innerHTML=`<div class=card><h2>صفحة التحكم</h2><input id=an placeholder="الاسم"><input id=ac placeholder="الكود" dir=ltr><button onclick="aLogin()">دخول</button></div>`;return}
+ const po=S.pages.map(p=>`<option value="${p.id}">${esc(p.title)}</option>`).join("");
+ const PK={text:"كتابة رسائل",img:"رفع صور",file:"رفع ملفات",notice:"كتابة تبليغات"};
+ A.innerHTML=`<div class=card><div class=row><h2 style="margin:0">لوحة التحكم الكاملة</h2><button class=s onclick="setU(null)">خروج</button></div>
+ <div class=m>للتحرير: افتح أي صفحة من الشريط واضغط «✏️ تحرير الصفحة».</div></div>
+ <div class=card><h3>الرتب والصلاحيات</h3>
+ ${S.ranks.map(r=>`<div class=row><b>${esc(r.name)}</b><span class=m>${r.perms.map(k=>PK[k]).join("، ")||"بدون صلاحيات"} — ${r.pages.length?r.pages.map(id=>esc(S.pages.find(p=>p.id==id)?.title||"")).join("، "):"كل الصفحات"}</span><button class="s x" onclick="delR('${r.id}')">حذف</button></div>`).join("")||'<span class=m>لا توجد رتب</span>'}
+ <hr><input id=rn placeholder="اسم الرتبة (مثال: مسؤول الصور)">
+ <div class=row>${Object.entries(PK).map(([k,v])=>`<label><input type=checkbox id=rk_${k} style="width:auto"> ${v}</label>`).join("")}</div>
+ <div class=m>الصفحات (بدون اختيار = كل الصفحات، Ctrl للتعدد):</div><select id=rpg multiple style="width:100%">${po}</select>
+ <button onclick="addR()">إنشاء رتبة</button></div>
  <div class=card><h3>الطلاب (${S.students.length} كود)</h3><table><tr><th>الكود</th><th>الاسم</th><th>إجراءات</th></tr>${S.students.map((s,i)=>`<tr><td><code>${s.code}</code></td>
- <td><input value="${esc(s.name)}" placeholder="غير مستخدم" onchange="S.students[${i}].name=this.value.trim();save()">${s.kicked?'<b style="color:var(--d)">مطرود</b>':""}
- <div class=m>صلاحية النشر: ${s.perms.map(id=>esc(S.pages.find(p=>p.id==id)?.title||"")).join("، ")||"—"}</div></td>
- <td><button class=s onclick="newS(${i})">كود جديد</button> <button class="s x" onclick="kick(${i})">${s.kicked?"إلغاء الطرد":"طرد"}</button>
- <div class=row><select id=sel${i}>${opts}</select><button class=s onclick="perm(${i},1)">منح</button><button class=s onclick="perm(${i},0)">سحب</button></div></td></tr>`).join("")}</table>
+ <td><input value="${esc(s.name)}" placeholder="غير مستخدم" onchange="S.students[${i}].name=this.value.trim();save()">${s.kicked?'<b style="color:var(--d)">مطرود</b>':""}</td>
+ <td><div class=row><select onchange="S.students[${i}].rank=this.value;save()"><option value="">بدون رتبة</option>${S.ranks.map(r=>`<option value="${r.id}" ${s.rank==r.id?"selected":""}>${esc(r.name)}</option>`).join("")}</select>
+ <button class=s onclick="newS(${i})">كود جديد</button><button class="s x" onclick="kick(${i})">${s.kicked?"إلغاء الطرد":"طرد"}</button></div></td></tr>`).join("")}</table>
  <div class=row><button class=s onclick="addS()">+ كود طالب</button></div></div>
- <div class=card><h3>الإدارة</h3><div class=row><span>كود المشرف: <code>${S.admin.code}</code></span><button class=s onclick="S.admin.code=rc();save();go()">تغيير</button></div>
+ <div class=card><h3>الصفحات وأكواد الأساتذة</h3><table>${S.pages.map(p=>`<tr><td>${esc(p.title)}</td><td><code>${p.code}</code></td><td><button class=s onclick="newT('${p.id}')">تغيير الكود</button> <a href="#${p.id}"><button class=s>فتح للتحرير</button></a></td></tr>`).join("")}</table>
+ <div class=row><input id=np placeholder="اسم صفحة جديدة" style="flex:1"><button onclick="addP()">إضافة صفحة</button></div></div>
+ <div class=card><h3>الإدارة</h3><div class=row><span>كود المشرف: <code>${S.admin.code}</code></span><button class=s onclick="S.admin.code=rc();save();setU({...U,code:S.admin.code})">تغيير</button></div>
  <div class=row><button class="x" onclick="if(confirm('حذف كل المنشورات؟')){S.posts=[];save();go()}">حذف كل المنشورات</button>
- <button class="x" onclick="if(confirm('إعادة الموقع للحالة الأصلية؟')){S=JSON.parse(JSON.stringify(SEED));save();go()}">إعادة ضبط كاملة</button></div></div>
- <div class=card><h3>المنشورات (${S.posts.length})</h3>${S.posts.map(x=>`<div class=row><span class=m>${esc(S.pages.find(p=>p.id==x.page)?.title||"")} — ${esc(x.author)}: ${esc((x.text||x.fname||"صورة").slice(0,50))}</span><button class="s x" onclick="del('${x.id}')">حذف</button></div>`).join("")||"<span class=m>لا شيء</span>"}</div>`}
-function aLogin(){const n=$("an").value.trim(),c=$("ac").value.trim();if(n&&c==S.admin.code)setU({role:"admin",name:n});else alert("بيانات خاطئة")}
-function ren(id,v){S.pages.find(p=>p.id==id).title=v;save()}
+ <button class="x" onclick="if(confirm('إعادة الموقع للحالة الأصلية؟')){S=JSON.parse(JSON.stringify(SEED));S.ranks=[];save();setU(null)}">إعادة ضبط كاملة</button></div></div>`}
+function aLogin(){const n=$("an").value.trim(),c=$("ac").value.trim();if(n&&c==S.admin.code)setU({role:"admin",name:n,code:c});else alert("بيانات خاطئة")}
+function ren(id,v){S.pages.find(p=>p.id==id).title=v;save();go()}
 function newT(id){S.pages.find(p=>p.id==id).code=rc();save();go()}
-function delP(id){if(confirm("حذف الصفحة ومنشوراتها؟")){S.pages=S.pages.filter(p=>p.id!=id);S.posts=S.posts.filter(x=>x.page!=id);save();go()}}
+function delP(id){if(confirm("حذف الصفحة ومنشوراتها؟")){S.pages=S.pages.filter(p=>p.id!=id);S.posts=S.posts.filter(x=>x.page!=id);EDIT=false;save();location.hash="#control";go()}}
 function addP(){const t=$("np").value.trim();if(!t)return;S.pages.push({id:"p"+Date.now(),title:t,code:rc()});save();go()}
-function newS(i){S.students[i].code=rc();S.students[i].name="";S.students[i].kicked=false;save();go()}
+function newS(i){S.students[i].code=rc();S.students[i].name="";S.students[i].kicked=false;S.students[i].rank="";save();go()}
 function kick(i){S.students[i].kicked=!S.students[i].kicked;save();go()}
-function addS(){S.students.push({code:rc(),name:"",kicked:false,perms:[]});save();go()}
-function perm(i,on){const id=$("sel"+i).value,a=S.students[i].perms;S.students[i].perms=on?[...new Set([...a,id])]:a.filter(x=>x!=id);save();go()}
-addEventListener("hashchange",go);go();
+function addS(){S.students.push({code:rc(),name:"",kicked:false,rank:""});save();go()}
+function addR(){const n=$("rn").value.trim();if(!n)return alert("اكتب اسم الرتبة");
+ S.ranks.push({id:"r"+Date.now(),name:n,perms:["text","img","file","notice"].filter(k=>$("rk_"+k).checked),pages:[...$("rpg").selectedOptions].map(o=>o.value)});save();go()}
+function delR(id){S.ranks=S.ranks.filter(r=>r.id!=id);S.students.forEach(s=>{if(s.rank==id)s.rank=""});save();go()}
+addEventListener("hashchange",()=>{EDIT=false;go()});go();
 </script></body></html>
